@@ -1,0 +1,58 @@
+import { Equipment } from '../types/equipment';
+
+export const SAMPLE_EQUIPMENT: Equipment[] = [
+  {
+    id: 'EQ-1001',
+    name: 'Rigol DS1054Z Oscilloscope',
+    serialNumber: 'SN-EL-1001',
+    category: 'Electrical',
+    status: 'Active',
+    location: 'Lab A - Bench 2',
+    createdAt: '2026-01-10T09:00:00.000Z',
+  },
+  {
+    id: 'EQ-1002',
+    name: 'Atlas Copco Air Compressor',
+    serialNumber: 'SN-MC-2001',
+    category: 'Mechanical',
+    status: 'Active',
+    location: 'Bay 1 - North Wall',
+    createdAt: '2026-01-12T10:30:00.000Z',
+  },
+  {
+    id: 'EQ-1003',
+    name: 'Fluke 87V Digital Multimeter',
+    serialNumber: 'SN-EL-1002',
+    category: 'Electrical',
+    status: 'Under Maintenance',
+    location: 'Calibration Room',
+    createdAt: '2026-01-15T14:15:00.000Z',
+  },
+  {
+    id: 'EQ-1004',
+    name: 'Haas CNC Milling Spindle',
+    serialNumber: 'SN-MC-2002',
+    category: 'Mechanical',
+    status: 'Inactive',
+    location: 'Storage Rack C',
+    createdAt: '2026-01-18T11:45:00.000Z',
+  },
+  {
+    id: 'EQ-1005',
+    name: 'FLIR E8 Thermal Camera',
+    serialNumber: 'SN-OT-3001',
+    category: 'Other',
+    status: 'Active',
+    location: 'Field Kit 4',
+    createdAt: '2026-01-20T08:20:00.000Z',
+  },
+  {
+    id: 'EQ-1006',
+    name: 'Snap-on Digital Torque Wrench',
+    serialNumber: 'SN-MC-2003',
+    category: 'Mechanical',
+    status: 'Under Maintenance',
+    location: 'Workshop B',
+    createdAt: '2026-01-22T16:00:00.000Z',
+  },
+];
