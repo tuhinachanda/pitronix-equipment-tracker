@@ -1,8 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { EmptyState } from './components/EmptyState';
 import { EquipmentFormModal } from './components/EquipmentFormModal';
 import { EquipmentTable } from './components/EquipmentTable';
+import { PaginationControls } from './components/PaginationControls';
 import {
   ActivityIcon,
   AlertIcon,
@@ -35,6 +36,8 @@ import {
   EQUIPMENT_STATUSES,
 } from './utils/validation';
 
+export const ITEMS_PER_PAGE = 4;
+
 export function App() {
   const initialLoadRef = useRef<ReturnType<
     typeof loadEquipmentFromStorage
@@ -59,6 +62,7 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Equipment | null>(null);
@@ -105,6 +109,23 @@ export function App() {
       return matchesStatus && matchesCategory && matchesSearch;
     });
   }, [records, searchQuery, statusFilter, categoryFilter]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredRecords.length / ITEMS_PER_PAGE)
+  );
+  const safePage = Math.min(currentPage, totalPages);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedRecords = useMemo(() => {
+    const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+    return filteredRecords.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filteredRecords, safePage]);
 
   const counts = useMemo(() => {
     return records.reduce(
@@ -176,6 +197,7 @@ export function App() {
     const nextRecords = [newRecord, ...records];
     setIsFormOpen(false);
     setEditingItem(null);
+    setCurrentPage(1);
     persistAndSetRecords(
       nextRecords,
       `Added "${newRecord.name}" (ID: ${newRecord.id}).`
@@ -208,6 +230,7 @@ export function App() {
     setSearchQuery('');
     setStatusFilter('All');
     setCategoryFilter('All');
+    setCurrentPage(1);
   };
 
   const handleRestoreSamples = () => {
@@ -217,6 +240,7 @@ export function App() {
     } catch {
       // Save helper below surfaces persistence warnings cleanly
     }
+    setCurrentPage(1);
     persistAndSetRecords(
       sampleCopy,
       `Loaded ${sampleCopy.length} sample equipment records.`
@@ -386,7 +410,10 @@ export function App() {
                   id="equipment-search"
                   type="search"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
                   placeholder="Search e.g. Oscilloscope or SN-EL-1001..."
                 />
               </div>
@@ -401,9 +428,10 @@ export function App() {
                 <select
                   id="equipment-category-filter"
                   value={categoryFilter}
-                  onChange={(e) =>
-                    setCategoryFilter(e.target.value as CategoryFilter)
-                  }
+                  onChange={(e) => {
+                    setCategoryFilter(e.target.value as CategoryFilter);
+                    setCurrentPage(1);
+                  }}
                 >
                   <option value="All">All Categories</option>
                   {EQUIPMENT_CATEGORIES.map((category) => (
@@ -422,9 +450,10 @@ export function App() {
                 <select
                   id="equipment-status-filter"
                   value={statusFilter}
-                  onChange={(e) =>
-                    setStatusFilter(e.target.value as StatusFilter)
-                  }
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as StatusFilter);
+                    setCurrentPage(1);
+                  }}
                 >
                   <option value="All">All Statuses</option>
                   {EQUIPMENT_STATUSES.map((status) => (
@@ -476,11 +505,20 @@ export function App() {
             onClearFilters={handleClearFilters}
           />
         ) : (
-          <EquipmentTable
-            records={filteredRecords}
-            onEdit={openEditModal}
-            onRequestDelete={handleRequestDelete}
-          />
+          <>
+            <EquipmentTable
+              records={paginatedRecords}
+              onEdit={openEditModal}
+              onRequestDelete={handleRequestDelete}
+            />
+            <PaginationControls
+              currentPage={safePage}
+              totalPages={totalPages}
+              totalItems={filteredRecords.length}
+              pageSize={ITEMS_PER_PAGE}
+              onPageChange={setCurrentPage}
+            />
+          </>
         )}
       </main>
 

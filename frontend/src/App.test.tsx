@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import App from './App';
+import App, { ITEMS_PER_PAGE } from './App';
 import { SAMPLE_EQUIPMENT } from './data/sampleEquipment';
 import { STORAGE_KEY } from './utils/storage';
 
@@ -19,12 +19,16 @@ describe('Pitronix Equipment Tracker UI', () => {
       )
     ).toBeInTheDocument();
 
+    const expectedPageOneCount = Math.min(
+      ITEMS_PER_PAGE,
+      SAMPLE_EQUIPMENT.length
+    );
     expect(
       screen.getAllByRole('button', { name: /^edit /i })
-    ).toHaveLength(SAMPLE_EQUIPMENT.length);
+    ).toHaveLength(expectedPageOneCount);
     expect(
       screen.getAllByRole('button', { name: /^delete /i })
-    ).toHaveLength(SAMPLE_EQUIPMENT.length);
+    ).toHaveLength(expectedPageOneCount);
 
     unmount();
 
@@ -275,5 +279,118 @@ describe('Pitronix Equipment Tracker UI', () => {
     } finally {
       setItemSpy.mockRestore();
     }
+  });
+
+  it('paginates records with Previous/Next controls and clamps page when deleting the last item on the final page', () => {
+    render(<App />);
+
+    const paginationNav = screen.getByRole('navigation', {
+      name: /equipment pagination/i,
+    });
+    const prevBtn = within(paginationNav).getByRole('button', {
+      name: /previous/i,
+    });
+    const nextBtn = within(paginationNav).getByRole('button', {
+      name: /next/i,
+    });
+
+    expect(paginationNav).toHaveTextContent('Page 1 of 2');
+    expect(prevBtn).toBeDisabled();
+    expect(nextBtn).toBeEnabled();
+    expect(
+      screen.queryByText('Snap-on Digital Torque Wrench')
+    ).not.toBeInTheDocument();
+
+    // Navigate to Page 2
+    fireEvent.click(nextBtn);
+    expect(paginationNav).toHaveTextContent('Page 2 of 2');
+    expect(prevBtn).toBeEnabled();
+    expect(nextBtn).toBeDisabled();
+    expect(
+      screen.getByText('Snap-on Digital Torque Wrench')
+    ).toBeInTheDocument();
+
+    // Navigate back to Page 1
+    fireEvent.click(prevBtn);
+    expect(paginationNav).toHaveTextContent('Page 1 of 2');
+    expect(screen.getByText('Rigol DS1054Z Oscilloscope')).toBeInTheDocument();
+
+    // Return to Page 2 and delete all items on Page 2 -> clamps back to Page 1 of 1
+    fireEvent.click(nextBtn);
+    expect(screen.getByText('FLIR E8 Thermal Camera')).toBeInTheDocument();
+    expect(
+      screen.getByText('Snap-on Digital Torque Wrench')
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /delete flir e8 thermal camera/i,
+      })
+    );
+    let confirmDialog = screen.getByRole('dialog', {
+      name: /confirm equipment deletion/i,
+    });
+    fireEvent.click(
+      within(confirmDialog).getByRole('button', { name: /delete equipment/i })
+    );
+    expect(
+      screen.getByRole('navigation', { name: /equipment pagination/i })
+    ).toHaveTextContent('Page 2 of 2');
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /delete snap-on digital torque wrench/i,
+      })
+    );
+    confirmDialog = screen.getByRole('dialog', {
+      name: /confirm equipment deletion/i,
+    });
+    fireEvent.click(
+      within(confirmDialog).getByRole('button', { name: /delete equipment/i })
+    );
+
+    expect(
+      screen.getByRole('navigation', { name: /equipment pagination/i })
+    ).toHaveTextContent('Page 1 of 1');
+    expect(screen.getByText('Rigol DS1054Z Oscilloscope')).toBeInTheDocument();
+  });
+
+  it('resets pagination to Page 1 whenever search query, category filter, or status filter changes', () => {
+    render(<App />);
+
+    const paginationNav = screen.getByRole('navigation', {
+      name: /equipment pagination/i,
+    });
+    const nextBtn = within(paginationNav).getByRole('button', {
+      name: /next/i,
+    });
+
+    // Move to Page 2, then filter by status -> resets to Page 1
+    fireEvent.click(nextBtn);
+    expect(paginationNav).toHaveTextContent('Page 2 of 2');
+
+    const statusSelect = screen.getByLabelText(/filter by status/i);
+    fireEvent.change(statusSelect, { target: { value: 'Active' } });
+    expect(paginationNav).toHaveTextContent('Page 1 of 1');
+
+    // Clear filters -> still Page 1 of 2, go to Page 2, then filter by category -> resets to Page 1
+    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+    fireEvent.click(nextBtn);
+    expect(paginationNav).toHaveTextContent('Page 2 of 2');
+
+    const categorySelect = screen.getByLabelText(/filter by category/i);
+    fireEvent.change(categorySelect, { target: { value: 'Mechanical' } });
+    expect(paginationNav).toHaveTextContent('Page 1 of 1');
+
+    // Clear filters -> go to Page 2, then type search query -> resets to Page 1
+    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+    fireEvent.click(nextBtn);
+    expect(paginationNav).toHaveTextContent('Page 2 of 2');
+
+    const searchInput = screen.getByLabelText(
+      /search by name or serial number/i
+    );
+    fireEvent.change(searchInput, { target: { value: 'Fluke' } });
+    expect(paginationNav).toHaveTextContent('Page 1 of 1');
   });
 });

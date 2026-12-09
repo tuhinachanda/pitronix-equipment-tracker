@@ -74,8 +74,9 @@ frontend/
     └── components/
         ├── Icons.tsx                 # Accessible inline SVG icons (aria-hidden)
         ├── CategoryBadge.tsx         # Category pill combining icon + label
-        ├── StatusBadge.tsx           # Status pill combining icon + text label
+        ├── StatusBadge.tsx           # Unboxed neutral status display combining icon + text
         ├── EquipmentTable.tsx        # Desktop table + mobile card layout
+        ├── PaginationControls.tsx    # Previous/Next controls and Page X of Y indicator
         ├── EquipmentFormModal.tsx    # Add / Edit modal with field-level errors & immutable metadata
         ├── DeleteConfirmModal.tsx    # Explicit delete confirmation dialog
         └── EmptyState.tsx            # Distinct empty-inventory and no-matching-results states
@@ -83,9 +84,10 @@ frontend/
 
 ## State Management & `localStorage` Approach
 
-- **State Management**: Application state is managed in `App.tsx` with React `useState` and derived `useMemo` selectors for:
-  - Filtered equipment list (combining case-insensitive substring `searchQuery` across `name` and `serialNumber` with exact `statusFilter`).
-  - Summary counts (`Total`, `Active`, `Under Maintenance`, `Inactive`).
+- **State Management**: Application state is managed in `App.tsx` with React `useState`, `useEffect` (page clamping on deletion), and derived `useMemo` selectors for:
+  - Filtered equipment list (combining case-insensitive substring `searchQuery` across `name` and `serialNumber`, exact `categoryFilter`, and exact `statusFilter`).
+  - Client-side pagination (`ITEMS_PER_PAGE = 4`, defaulting 6 sample records to 2 pages, auto-resetting to Page 1 when filters/search change, and clamping when deleting the last item on the final page).
+  - Summary counts (`Total`, `Active`, `Under Maintenance`, `Inactive` with live percentages).
   - Modal state (`isFormOpen`, `editingItem`, `deleteTarget`) and visible feedback banners (`success` / `error`).
 - **`localStorage` Persistence (`src/utils/storage.ts`)**:
   - Records are stored under `pitronix_equipment_records_v1`.
@@ -99,7 +101,7 @@ frontend/
 
 - Visible `<label htmlFor="...">` elements on all inputs and filters.
 - Error messages linked via `aria-invalid` and `aria-describedby`, paired with warning icons and descriptive text (never color alone).
-- Status badges always pair distinct icons with text labels (`Active`, `Under Maintenance`, `Inactive`).
+- Status cells always pair distinct monochrome icons with text labels (`Active`, `Under Maintenance`, `Inactive`) in an unboxed neutral layout.
 - Modals use `role="dialog"` + `aria-modal="true"`, move focus inside on open, close on `Escape` or backdrop click, and restore focus to the triggering element on close.
 - Keyboard-accessible buttons and `:focus-visible` outlines (`3px` solid ring).
 - Responsive layout switches cleanly from a full desktop table (`>= 768px`) to stacked accessible cards (`< 768px`).
@@ -111,25 +113,26 @@ frontend/
   - Leading/trailing whitespace is trimmed from `name`, `serialNumber`, and `location` on save.
 - **Limitations**:
   - Data is local to the current browser origin and does not sync across devices or browsers.
-  - No CSV import/export or pagination (suitable for small-to-medium local inventories).
+  - Table column headers display visual sort indicator icons (`SortArrowsIcon`), while rows currently preserve default newest-added / sample order (interactive column sorting and CSV import/export are left as future enhancements).
 - **Potential Future Work**:
   - Optional API integration mode connecting to `./backend` (`VITE_API_BASE_URL`) when a shared SQLite backend is desired.
-  - Column sorting, pagination, and audit history logs.
+  - Interactive column sorting, CSV export, and audit history logs.
 
 ## Approximate Time Spent
 
-- Approximately 45 minutes total across Vite/TypeScript setup, validation and `localStorage` persistence logic, responsive/accessible components, automated Vitest suite, and documentation.
+- Approximately 2 hours total across Vite/TypeScript setup, validation and `localStorage` persistence logic, responsive/accessible components, visual polish, client-side pagination, automated Vitest suite (`8` tests), and documentation.
 
 ## AI Usage Note
 
-- An AI coding assistant (Antigravity / Gemini) was used to author the React/TypeScript components, CSS layout, Vitest + Testing Library test suite, and README, with all builds and automated tests executed and verified locally.
+- An AI coding assistant (Antigravity IDE / Gemini) was used to author and iterate on the React/TypeScript components, CSS layout, Vitest + Testing Library test suite, and documentation, with all builds and automated tests executed and verified locally.
 
 ## Manual Verification Checklist
 
-- [ ] **First Visit Seed**: Open the app in a clean browser/incognito tab and confirm 6 sample records appear.
-- [ ] **Add & Validation**: Click **Add Equipment**, submit blank fields to verify field-level errors, test a `> 100` character name, test a duplicate serial number in lowercase (e.g., `sn-el-1001`), then submit a valid record and verify the success banner and new row.
+- [ ] **First Visit Seed & Initial Pagination**: Open the app in a clean browser/incognito tab and confirm 6 sample records are seeded (`Showing 1–4 of 6`, `Page 1 of 2`).
+- [ ] **Add & Validation**: Click **Add Equipment**, submit blank fields to verify field-level errors, test a `> 100` character name, test a duplicate serial number in lowercase (e.g., `sn-el-1001`), then submit a valid record and verify the success banner and new row on Page 1.
 - [ ] **Edit & Immutable Fields**: Click **Edit** on a row, verify Equipment ID and Created Date are shown as read-only/unchanged, try colliding with another item's serial number, then update location/status and save.
-- [ ] **Search + Status Filter**: Search by partial name or serial number and combine with a status dropdown filter; confirm both filter together and trigger **No matching equipment found** -> click **Reset Search & Filters**.
+- [ ] **Search + Category + Status Filters**: Search by partial name or serial number and combine with Category and Status dropdown filters; confirm all three work together, reset pagination to Page 1, and trigger **No matching equipment found** -> click **Reset Search & Filters** (or **Clear Filters** in the toolbar).
+- [ ] **Pagination Navigation & Clamping**: Click **Next** to view Page 2, **Previous** to return to Page 1, and delete all items on Page 2 to confirm automatic clamping back to `Page 1 of 1`.
 - [ ] **Delete Confirmation & Empty State**: Click **Delete**, cancel once to verify nothing is removed, then confirm deletion. Delete all remaining records to verify the **No equipment tracked yet** empty state (**Add First Equipment** button).
 - [ ] **Refresh Persistence**: Reload the page after adding, editing, and deleting records and confirm all changes persist.
-- [ ] **Keyboard & Mobile Check**: Navigate controls with `Tab` / `Shift+Tab`, close modals with `Escape`, and resize viewport to `< 768px` (e.g., `375px` width) to confirm stacked mobile cards with no horizontal overflow.
+- [ ] **Keyboard & Mobile Check**: Navigate controls with `Tab` / `Shift+Tab`, close modals with `Escape`, and resize viewport to `< 768px` (e.g., `375px` width) to confirm stacked mobile cards with side-by-side Edit/Delete buttons and no horizontal overflow.

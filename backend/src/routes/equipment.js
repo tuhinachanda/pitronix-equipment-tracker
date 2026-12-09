@@ -12,6 +12,30 @@ function escapeLikePattern(value) {
   return value.replace(/[\\%_]/g, '\\$&');
 }
 
+function parsePositiveIntegerQuery(rawValue, paramName, defaultValue) {
+  if (rawValue === undefined) {
+    return { value: defaultValue };
+  }
+  if (typeof rawValue !== 'string') {
+    return {
+      error: `Query parameter "${paramName}" must be a positive integer`,
+    };
+  }
+  const trimmed = rawValue.trim();
+  if (!/^[1-9]\d*$/.test(trimmed)) {
+    return {
+      error: `Query parameter "${paramName}" must be a positive integer`,
+    };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    return {
+      error: `Query parameter "${paramName}" must be a positive integer`,
+    };
+  }
+  return { value: parsed };
+}
+
 function isUniqueConstraintError(err) {
   return (
     err &&
@@ -41,10 +65,10 @@ function createEquipmentRouter(db) {
   `);
   const deleteByIdStmt = db.prepare('DELETE FROM equipment WHERE id = ?');
 
-  // GET /equipment?search=...&status=...
+  // GET /equipment?search=...&status=...(&page=...&limit=...)
   router.get('/', (req, res, next) => {
     try {
-      const { search, status } = req.query;
+      const { search, status, page, limit } = req.query;
 
       if (search !== undefined && typeof search !== 'string') {
         return res
@@ -75,10 +99,48 @@ function createEquipmentRouter(db) {
 
       const whereClause =
         conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-      const sql = `SELECT ${SELECT_COLUMNS} FROM equipment ${whereClause} ORDER BY created_at DESC, rowid DESC`;
 
-      const rows = db.prepare(sql).all(...params);
-      return res.status(200).json(rows);
+      const isPaginated = page !== undefined || limit !== undefined;
+      if (!isPaginated) {
+        const sql = `SELECT ${SELECT_COLUMNS} FROM equipment ${whereClause} ORDER BY created_at DESC, rowid DESC`;
+        const rows = db.prepare(sql).all(...params);
+        return res.status(200).json(rows);
+      }
+
+      const pageRes = parsePositiveIntegerQuery(page, 'page', 1);
+      if (pageRes.error) {
+        return res.status(400).json({ error: pageRes.error });
+      }
+
+      const limitRes = parsePositiveIntegerQuery(limit, 'limit', 10);
+      if (limitRes.error) {
+        return res.status(400).json({ error: limitRes.error });
+      }
+
+      const parsedPage = pageRes.value;
+      const parsedLimit = limitRes.value;
+      const offset = (parsedPage - 1) * parsedLimit;
+
+      const countRow = db
+        .prepare(`SELECT COUNT(*) AS total FROM equipment ${whereClause}`)
+        .get(...params);
+      const total = countRow ? countRow.total : 0;
+      const totalPages = total === 0 ? 0 : Math.ceil(total / parsedLimit);
+
+      const paginatedSql = `SELECT ${SELECT_COLUMNS} FROM equipment ${whereClause} ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?`;
+      const data = db
+        .prepare(paginatedSql)
+        .all(...params, parsedLimit, offset);
+
+      return res.status(200).json({
+        data,
+        pagination: {
+          page: parsedPage,
+          limit: parsedLimit,
+          total,
+          totalPages,
+        },
+      });
     } catch (err) {
       return next(err);
     }

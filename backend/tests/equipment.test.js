@@ -356,9 +356,10 @@ describe('Equipment Tracker REST API', () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eq-tracker-'));
       const dbFile = path.join(tempDir, 'equipment.sqlite');
 
+      let sessionDb;
       try {
         // First server lifecycle
-        let sessionDb = openDatabase(dbFile);
+        sessionDb = openDatabase(dbFile);
         runMigrations(sessionDb);
         const firstSeedCount = seedOnceIfNeeded(sessionDb);
         assert.equal(firstSeedCount, SAMPLE_EQUIPMENT.length);
@@ -419,8 +420,113 @@ describe('Equipment Tracker REST API', () => {
         assert.equal(persistedDeleted.status, 404);
 
         sessionDb.close();
+        sessionDb = null;
       } finally {
+        if (sessionDb) {
+          sessionDb.close();
+        }
         fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe('Opt-in Pagination (page & limit)', () => {
+    beforeEach(async () => {
+      for (const sample of SAMPLE_EQUIPMENT) {
+        const res = await request(app).post('/equipment').send({
+          name: sample.name,
+          serial_number: sample.serial_number,
+          category: sample.category,
+          status: sample.status,
+          location: sample.location,
+        });
+        assert.equal(res.status, 201);
+      }
+    });
+
+    it('returns paginated payload with accurate metadata when page and limit are provided', async () => {
+      const page1 = await request(app).get('/equipment?page=1&limit=2');
+      assert.equal(page1.status, 200);
+      assert.equal(page1.body.data.length, 2);
+      assert.deepEqual(page1.body.pagination, {
+        page: 1,
+        limit: 2,
+        total: 6,
+        totalPages: 3,
+      });
+
+      const page3 = await request(app).get('/equipment?page=3&limit=2');
+      assert.equal(page3.status, 200);
+      assert.equal(page3.body.data.length, 2);
+      assert.deepEqual(page3.body.pagination, {
+        page: 3,
+        limit: 2,
+        total: 6,
+        totalPages: 3,
+      });
+
+      const idsPage1 = page1.body.data.map((r) => r.id);
+      const idsPage3 = page3.body.data.map((r) => r.id);
+      assert.equal(
+        idsPage1.some((id) => idsPage3.includes(id)),
+        false
+      );
+    });
+
+    it('combines search, status, and pagination filters accurately', async () => {
+      // Among SAMPLE_EQUIPMENT, 3 records are 'Active' with serial numbers starting with 'SN-'
+      const page1 = await request(app).get(
+        '/equipment?search=SN-&status=Active&page=1&limit=2'
+      );
+      assert.equal(page1.status, 200);
+      assert.equal(page1.body.data.length, 2);
+      assert.deepEqual(page1.body.pagination, {
+        page: 1,
+        limit: 2,
+        total: 3,
+        totalPages: 2,
+      });
+
+      const page2 = await request(app).get(
+        '/equipment?search=SN-&status=Active&page=2&limit=2'
+      );
+      assert.equal(page2.status, 200);
+      assert.equal(page2.body.data.length, 1);
+      assert.equal(page2.body.data[0].status, 'Active');
+      assert.deepEqual(page2.body.pagination, {
+        page: 2,
+        limit: 2,
+        total: 3,
+        totalPages: 2,
+      });
+    });
+
+    it('returns empty data array with accurate total and totalPages for out-of-range page', async () => {
+      const res = await request(app).get('/equipment?page=5&limit=4');
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body.data, []);
+      assert.deepEqual(res.body.pagination, {
+        page: 5,
+        limit: 4,
+        total: 6,
+        totalPages: 2,
+      });
+    });
+
+    it('returns 400 JSON error for invalid page or limit query parameters', async () => {
+      const invalidQueries = [
+        '/equipment?page=0&limit=5',
+        '/equipment?page=-2&limit=5',
+        '/equipment?page=abc&limit=5',
+        '/equipment?page=1&limit=0',
+        '/equipment?page=1&limit=2.5',
+        '/equipment?limit=',
+      ];
+
+      for (const url of invalidQueries) {
+        const res = await request(app).get(url);
+        assert.equal(res.status, 400, `Expected 400 for ${url}`);
+        assert.ok(res.body.error);
       }
     });
   });

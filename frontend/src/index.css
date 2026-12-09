@@ -220,6 +220,13 @@ select:focus-visible {
   white-space: nowrap;
 }
 
+.btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 .btn-sm {
   padding: 0.36rem 0.62rem;
   font-size: 0.79rem;
@@ -846,6 +853,39 @@ select[aria-invalid='true'] {
   border: none;
 }
 
+/* Pagination Bar */
+.pagination-bar {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 0.85rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.pagination-summary {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pagination-indicator {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* Empty & No-results states */
 .empty-state {
   background-color: var(--bg-surface);
@@ -1328,5 +1368,21 @@ select[aria-invalid='true'] {
     padding: 0.55rem 0.75rem;
     font-size: 0.86rem;
     white-space: nowrap;
+  }
+
+  .pagination-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+  }
+
+  .pagination-summary {
+    text-align: center;
+  }
+
+  .pagination-controls {
+    width: 100%;
+    justify-content: space-between;
   }
 }
