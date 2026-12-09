@@ -287,7 +287,7 @@ curl -s -X DELETE http://localhost:3001/equipment/eq-sample-001
 
 ## AI Usage Notes
 
-- An AI coding assistant (**Antigravity IDE / Gemini**) and official tool documentation were used to scaffold, refine, and test the React/TypeScript frontend, Express/SQLite backend, automated test suites (`Vitest` and `node:test` + `supertest`), and project READMEs.
+- An AI coding assistant and official tool documentation were used to scaffold, refine and test the React/TypeScript frontend, Express/SQLite backend, automated test suites (`Vitest` and `node:test` + `supertest`), and project READMEs.
 - All code, validation rules, database queries, CSS layouts, and tests were reviewed, executed, and verified locally, and can be explained or modified directly during review.
 
 ---
